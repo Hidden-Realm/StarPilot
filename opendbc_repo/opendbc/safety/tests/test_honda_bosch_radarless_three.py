@@ -39,6 +39,8 @@ class TestHondaBoschRadarlessThree(unittest.TestCase):
 
   def sources(self, car, *, alpha=False, release=False, alt_brake=False, brake=False):
     fp = {0: {0x1BE: 3} if alt_brake else {}, 1: {}, 2: {}}
+    if car == CAR.ACURA_INTEGRA:
+      fp[0][0x1A3] = 8  # the CVT car; the manual has no gearbox message
     cp = CarInterface.get_params(car, fp, [], alpha, release, False)
     packer = CANPacker(DBC[car][Bus.pt])
     drive = next(raw for raw, gear in CANDefine(DBC[car][Bus.pt]).dv['GEARBOX_AUTO']['GEAR_SHIFTER'].items() if gear == 'D')
