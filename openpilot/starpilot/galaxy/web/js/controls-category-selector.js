@@ -1,18 +1,27 @@
+import { reactive } from '../vendor/vue/vue.esm-browser.js'
 import { haptic } from './haptics.js'
+
+// The Controls page in view lends the bottom bar its own category switch while it is at a category root.
+// `title` names the settings page in view for the breadcrumb, including one opened in place.
+export const categoryBar = reactive({ page: null, title: null })
 
 // A continuous wheel. The active Controls page changes only after the wheel settles.
 export const ControlsCategorySelector = {
   props: {
     categories: { type: Array, required: true },
     selected: { type: String, required: true },
+    resting: { type: String, default: '' },
     disabled: Boolean,
   },
   emits: ['select'],
   data: () => ({ open: false, highlighted: 0, position: 0, velocity: 0, target: 0, frame: null,
-    frameTime: null, mode: 'idle', gesture: null, suppressClick: false, focusOnCommit: false, stepSize: 86 }),
+    frameTime: null, mode: 'idle', gesture: null, suppressClick: false, focusOnCommit: false, stepSize: 124 }),
   computed: {
-    chromium() { return /Chrome|Chromium|Edg\//.test(globalThis.navigator?.userAgent || '') },
-    selectedIndex() { return Math.max(0, this.categories.findIndex(category => category.id === this.selected)) },
+    chosen() { return this.categories.some(category => category.id === this.selected) },
+    selectedIndex() {
+      const id = this.chosen ? this.selected : this.resting
+      return Math.max(0, this.categories.findIndex(category => category.id === id))
+    },
     current() { return this.categories[this.selectedIndex] },
     centerIndex() { return Math.round(this.position) },
     neighbors() {
@@ -23,11 +32,14 @@ export const ControlsCategorySelector = {
   },
   watch: {
     selected() { this.open = false; this.syncSelection() },
+    resting() { if (!this.chosen) this.syncSelection() },
     disabled(value) { if (value) { this.open = false; this.gesture = null; this.syncSelection() } },
   },
-  mounted() {
+  created() {
     this.position = this.selectedIndex
     this.target = this.position
+  },
+  mounted() {
     this.outsidePointer = event => { if (this.open && !this.$refs.picker?.contains(event.target)) this.open = false }
     document.addEventListener('pointerdown', this.outsidePointer, true)
   },
@@ -187,22 +199,21 @@ export const ControlsCategorySelector = {
     },
     pick(index) { this.focusOnCommit = true; this.choose(index) },
   },
-  template: `<Teleport to="body"><div ref="picker" class="gx-category-picker" :class="{ 'gx-category-picker--chromium': chromium }" :inert="disabled">
-    <div ref="wheel" class="gx-category-picker__wheel" role="group" aria-label="Controls categories"
+  template: `<div ref="picker" class="gx-category-picker" :class="{ 'gx-category-picker--idle': !chosen }" :inert="disabled">
+    <div ref="wheel" class="gx-category-picker__wheel" role="group" aria-label="Settings categories"
       @pointerdown="pointerDown" @pointermove="pointerMove" @pointerup="pointerUp" @pointercancel="pointerCancel" @click.capture="suppressDraggedClick">
-      <span class="gx-category-picker__indicator" aria-hidden="true"></span>
       <button v-for="item in neighbors" :key="item.index" type="button" class="gx-category-picker__item"
         :style="itemStyle(item.offset)" :disabled="disabled" :data-center="item.index === centerIndex"
-        :tabindex="item.index === centerIndex ? 0 : -1" :aria-label="item.index === centerIndex ? item.category.label + ', open categories' : 'Select ' + item.category.label"
+        :tabindex="item.index === centerIndex ? 0 : -1" :aria-label="item.index === centerIndex && chosen ? item.category.label + ', open categories' : 'Select ' + item.category.label"
         :aria-current="item.category.id === selected ? 'true' : null"
-        :aria-haspopup="item.index === centerIndex ? 'listbox' : null" :aria-expanded="item.index === centerIndex ? open : null"
-        :aria-controls="item.index === centerIndex ? 'gx-controls-category-list' : null"
+        :aria-haspopup="item.index === centerIndex && chosen ? 'listbox' : null" :aria-expanded="item.index === centerIndex && chosen ? open : null"
+        :aria-controls="item.index === centerIndex && chosen ? 'gx-controls-category-list' : null"
         @click="onCategoryTap(item)" @keydown.left.prevent="step(-1, true)" @keydown.right.prevent="step(1, true)">
-        {{ item.category.label }}<i v-if="item.index === centerIndex" class="bi gx-category-picker__chevron" :class="open ? 'bi-chevron-up' : 'bi-chevron-down'" aria-hidden="true"></i>
+        <i class="bi" :class="item.category.icon" aria-hidden="true"></i>{{ item.category.label }}<i v-if="item.index === centerIndex && chosen" class="bi gx-category-picker__chevron" :class="open ? 'bi-chevron-up' : 'bi-chevron-down'" aria-hidden="true"></i>
       </button>
     </div>
     <div v-if="open" id="gx-controls-category-list" ref="list" class="gx-category-picker__list gx-popover" role="listbox"
-      aria-label="Controls category" tabindex="0" :aria-activedescendant="'gx-category-option-' + categories[highlighted].id" @keydown="listKey">
+      aria-label="Settings category" tabindex="0" :aria-activedescendant="'gx-category-option-' + categories[highlighted].id" @keydown="listKey">
       <div v-for="(category, index) in categories" :id="'gx-category-option-' + category.id" :key="category.id"
         class="gx-category-picker__option" role="option" :aria-selected="category.id === selected"
         :data-highlighted="index === highlighted" @mousemove="highlighted = index" @click="pick(index)">
@@ -210,5 +221,5 @@ export const ControlsCategorySelector = {
         <i v-if="category.id === selected" class="bi bi-check-lg" aria-hidden="true"></i>
       </div>
     </div>
-  </div></Teleport>`,
+  </div>`,
 }

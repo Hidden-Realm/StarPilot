@@ -16781,8 +16781,8 @@ msgid "Use vision-only adaptive cruise control instead of radar-assisted lead de
 msgstr "使用纯视觉自适应巡航，而不是雷达辅助的前车检测。需要 StarPilot 纵向控制。下次行驶生效；雷达故障和安全检查仍保持启用。"
 
 #: openpilot/starpilot/ui/vasm_owner.py
-msgid "Use visual spot monitoring"
-msgstr "使用视觉盲区监测"
+msgid "Use V-ASM"
+msgstr "使用 V-ASM"
 
 #: openpilot/starpilot/ui/galaxy_access.py
 msgid "Use your existing Galaxy password, or set a new one"

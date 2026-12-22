@@ -14563,8 +14563,8 @@ msgid "Use vision-only adaptive cruise control instead of radar-assisted lead de
 msgstr "Ausschließlich kamerabasierte adaptive Geschwindigkeitsregelung statt radargestützter Erkennung vorausfahrender Fahrzeuge verwenden."
 
 #: openpilot/starpilot/ui/vasm_owner.py
-msgid "Use visual spot monitoring"
-msgstr "Visuelle Bereichsüberwachung verwenden"
+msgid "Use V-ASM"
+msgstr "V-ASM verwenden"
 
 #: openpilot/starpilot/ui/galaxy_access.py
 msgid "Use your existing Galaxy password, or set a new one"

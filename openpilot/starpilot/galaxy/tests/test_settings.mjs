@@ -59,6 +59,24 @@ const lane = { page: "lane", title: "Lane Centering", subtitle: "Saved preferenc
   feed.stop()
 }
 
+// A slow read of a visited page keeps showing it instead of blanking the screen.
+{
+  const cache = new Map(), requests = [], states = []
+  let expire
+  const feed = new SettingsFeed({ cache, publish: state => states.push(state), later: (fn, ms) => { if (ms === 4000) expire = fn; return ms }, cancelTimer: () => {},
+    fetcher: (url, options) => new Promise(resolve => requests.push({ url, options, resolve })) })
+  feed.start('hub')
+  requests[0].resolve(response({ ...lane, page: 'hub' })); await flush()
+  feed.load('lane')
+  requests[1].resolve(response(lane)); await flush()
+  feed.load('hub')
+  expire()
+  assert.equal(states.at(-1).status, 'ready')
+  assert.equal(states.at(-1).data.page, 'hub')
+  assert.match(states.at(-1).error, /Reconnecting/)
+  feed.stop()
+}
+
 const normal = fixture()
 normal.feed.start()
 assert.equal(normal.requests[0].url, "./api/settings/pages/hub")

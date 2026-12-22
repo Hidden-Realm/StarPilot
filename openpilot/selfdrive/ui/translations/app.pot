@@ -14561,7 +14561,7 @@ msgid "Use vision-only adaptive cruise control instead of radar-assisted lead de
 msgstr ""
 
 #: openpilot/starpilot/ui/vasm_owner.py
-msgid "Use visual spot monitoring"
+msgid "Use V-ASM"
 msgstr ""
 
 #: openpilot/starpilot/ui/galaxy_access.py

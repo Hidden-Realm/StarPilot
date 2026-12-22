@@ -21,7 +21,9 @@ function settle() {
 }
 const changes = []
 let focusCount = 0
-const picker = { ...ControlsCategorySelector.data(), categories: CONTROL_CATEGORIES, selected: 'driving',
+// Pixel distances below use an 86px step; the wheel's own spacing is checked separately.
+assert.equal(ControlsCategorySelector.data().stepSize, 124, 'labels with icons keep clear of their neighbours')
+const picker = { ...ControlsCategorySelector.data(), stepSize: 86, categories: CONTROL_CATEGORIES, selected: 'driving',
   $emit(name, value) { assert.equal(name, 'select'); changes.push(value.id); this.selected = value.id },
   $nextTick(callback) { callback() }, $refs: { wheel: { querySelector: () => ({ focus() { focusCount++ } }) }, list: { focus() {}, querySelector() {} } },
 }
@@ -155,15 +157,16 @@ globalThis.document = { removeEventListener() { removed++ } }
 ControlsCategorySelector.beforeUnmount.call(picker)
 assert.equal(frames.size, 0, 'unmount cancels the pending frame')
 assert.equal(removed, 1)
-assert.match(ControlsCategorySelector.template, /<Teleport to="body">/)
+assert.doesNotMatch(ControlsCategorySelector.template, /<Teleport/, 'the wheel lives inside the bottom bar')
 assert.match(ControlsCategorySelector.template, /@pointermove="pointerMove"/)
-assert.match(SettingsPage.template, /gx-category-clearance/)
+assert.doesNotMatch(SettingsPage.template, /ControlsCategorySelector|gx-category-clearance/, 'Controls lends its category switch to the bottom bar')
+assert.ok(SettingsPage.computed.barCategory, 'a category root registers with the bottom bar')
 for (const component of [ControlsCategorySelector, SettingsPage]) compile(component.template, {
   onError: error => { throw error }, decodeEntities: value => value.replaceAll('&amp;', '&'),
 })
 console.log('Controls wheel: live drag, momentum, snapping, taps, endpoints, accessibility and cleanup passed')
 
-// Mount the actual wheel, including its teleported buttons and parent selection binding.
+// Mount the actual wheel and its parent selection binding.
 const { createRenderer, nextTick } = await import('../web/vendor/vue/vue.esm-browser.js')
 const hostNode = (type, text = '') => ({ type, text, props: {}, style: {}, children: [], parent: null })
 const portal = hostNode('body')
@@ -181,10 +184,11 @@ const renderer = createRenderer({
 const app = renderer.createApp({ components: { ControlsCategorySelector }, data: () => ({ selected: 'driving', categories: CONTROL_CATEGORIES }),
   template: `<ControlsCategorySelector :categories="categories" :selected="selected" @select="selected = $event.id" />` })
 app.config.compilerOptions.decodeEntities = value => value.replaceAll('&amp;', '&')
-const vm = app.mount(hostNode('root'))
+const root = hostNode('root')
+const vm = app.mount(root)
 const allNodes = node => [node, ...node.children.flatMap(allNodes)]
-const visualButton = allNodes(portal).find(node => node.type === 'button' && node.props['aria-label'] === 'Select Visual')
-const centerButton = allNodes(portal).find(node => node.type === 'button' && node.props['data-center'] === true)
+const visualButton = allNodes(root).find(node => node.type === 'button' && node.props['aria-label'] === 'Select Visual')
+const centerButton = allNodes(root).find(node => node.type === 'button' && node.props['data-center'] === true)
 assert.equal(centerButton.props['aria-label'], 'Driving, open categories')
 assert.ok(allNodes(centerButton).some(node => node.type === 'i' && String(node.props.class).includes('bi-chevron-down')), 'the active category indicates its dropdown')
 assert.ok(visualButton, 'neighboring labels are separate tappable controls')
@@ -195,3 +199,18 @@ await nextTick()
 assert.equal(vm.selected, 'visual')
 app.unmount()
 assert.equal(frames.size, 0)
+
+// Off Controls, nothing is selected: the wheel rests on the last category and a tap opens it.
+const idleRoot = hostNode('root')
+const idle = renderer.createApp({ components: { ControlsCategorySelector }, data: () => ({ selected: '', picked: '', categories: CONTROL_CATEGORIES }),
+  template: `<ControlsCategorySelector :categories="categories" :selected="selected" resting="visual" @select="picked = $event.id" />` })
+idle.config.compilerOptions.decodeEntities = value => value.replaceAll('&amp;', '&')
+const idleVm = idle.mount(idleRoot)
+const idleCenter = allNodes(idleRoot).find(node => node.type === 'button' && node.props['data-center'] === true)
+assert.equal(idleCenter.props['aria-label'], 'Select Visual', 'the resting category is centered without claiming to be open')
+assert.equal(idleCenter.props['aria-haspopup'], null)
+assert.ok(!allNodes(idleCenter).some(node => node.type === 'i' && String(node.props.class).includes('bi-chevron')), 'no dropdown chevron without a selection')
+idleCenter.props.onClick()
+await nextTick()
+assert.equal(idleVm.picked, 'visual', 'tapping the resting category opens it')
+idle.unmount()
